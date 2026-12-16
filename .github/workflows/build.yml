@@ -31,17 +31,48 @@ jobs:
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG
 
-      - name: Build
+      - name: Build kernel and dtbs
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
 
-      - name: Upload
+      - name: Fetch mkdtboimg
+        run: |
+          curl -fsSL -o mkdtboimg.py https://raw.githubusercontent.com/aosp-mirror/platform_system_libufdt/master/utils/src/mkdtboimg.py
+
+      - name: Package dtbo.img
+        run: |
+          DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
+          if [ -n "$DTBOS" ]; then
+            python3 mkdtboimg.py create out/arch/arm64/boot/dtbo.img $DTBOS
+          else
+            echo "Tidak ada file .dtbo, dtbo.img dilewati"
+          fi
+
+      - name: Repack boot.img
+        run: |
+          K=out/arch/arm64/boot/Image.gz
+          if [ ! -f "$K" ]; then
+            gzip -9 -c out/arch/arm64/boot/Image > "$K"
+          fi
+          mkdir -p artifact
+          python3 script/repack.py --stock script/boot_stock.img --kernel "$K" --out artifact/boot.img --info artifact/repack_info.txt
+
+      - name: Collect artifact files
+        if: always()
+        run: |
+          mkdir -p artifact
+          if [ -f out/arch/arm64/boot/dtbo.img ]; then
+            cp out/arch/arm64/boot/dtbo.img artifact/
+          else
+            echo "dtbo.img tidak dibuat" >> artifact/repack_info.txt
+          fi
+          cp build.log artifact/ 2>/dev/null || true
+          cp script/boot_stock.img artifact/
+
+      - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kernel-valery-chime
-          path: |
-            out/arch/arm64/boot/Image*
-            out/arch/arm64/boot/dtbo.img
-            build.log
+          path: artifact/
           if-no-files-found: warn
