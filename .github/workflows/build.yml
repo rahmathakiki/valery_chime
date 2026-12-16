@@ -31,6 +31,16 @@ jobs:
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG
 
+      - name: Disable module signing
+        run: |
+          scripts/config --file out/.config \
+            --disable MODULE_SIG \
+            --disable MODULE_SIG_FORCE \
+            --disable MODULE_SIG_ALL
+          make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          grep -E "^CONFIG_MODULE_SIG" out/.config || true
+          grep -q "^CONFIG_MODULE_SIG=y" out/.config && { echo "MODULE_SIG masih aktif"; exit 1; } || echo "MODULE_SIG nonaktif"
+
       - name: Build kernel and dtbs
         run: |
           set -o pipefail
