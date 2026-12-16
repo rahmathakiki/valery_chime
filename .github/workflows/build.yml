@@ -31,37 +31,11 @@ jobs:
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG
 
-      - name: Disable module signing
-        run: |
-          scripts/config --file out/.config \
-            --disable MODULE_SIG \
-            --disable MODULE_SIG_FORCE \
-            --disable MODULE_SIG_ALL
-          make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "^CONFIG_MODULE_SIG" out/.config || true
-          grep -q "^CONFIG_MODULE_SIG=y" out/.config && { echo "MODULE_SIG masih aktif"; exit 1; } || echo "MODULE_SIG nonaktif"
-
-      - name: Debug config state
-        run: |
-          echo "== sebelum build"
-          ls -la out/.config
-          grep -E "^CONFIG_(MODULE_SIG|LOCALVERSION)" out/.config || true
-          md5sum out/.config | tee ~/config_before.md5
-
       - name: Build kernel and dtbs
         run: |
           set -o pipefail
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
           test -f out/arch/arm64/boot/Image.gz || test -f out/arch/arm64/boot/Image || (echo 'Kernel tidak terbentuk, lihat build.log' && exit 1)
-
-      - name: Debug config state after build
-        if: always()
-        run: |
-          echo "== sesudah build"
-          ls -la out/.config
-          grep -E "^CONFIG_(MODULE_SIG|LOCALVERSION)" out/.config || true
-          md5sum -c ~/config_before.md5 || echo "out/.config BERUBAH selama build"
-          find . -name config_data.gz -newer ~/config_before.md5 -print
 
       - name: Verify embedded kernel config
         run: |
@@ -80,7 +54,7 @@ jobs:
           print("MODULE_SIG nonaktif di config tertanam")
           PYEOF2
 
-      - name: Package dtbo.img
+      - name: Package dtbo.img and repack boot.img
         run: |
           DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
           if [ -z "$DTBOS" ]; then
@@ -91,8 +65,6 @@ jobs:
             echo "Ada .dtbo tapi script/mkdtboimg.py tidak ada, dtbo.img dilewati"
           fi
 
-      - name: Repack boot.img
-        run: |
           K=out/arch/arm64/boot/Image.gz
           if [ ! -f "$K" ]; then
             gzip -9 -c out/arch/arm64/boot/Image > "$K"
