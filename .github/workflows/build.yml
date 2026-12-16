@@ -77,6 +77,7 @@ jobs:
             echo "dtbo.img tidak dibuat" >> artifact/repack_info.txt
           fi
           cp build.log artifact/ 2>/dev/null || true
+          cp out/.config artifact/kernel.config 2>/dev/null || echo 'kernel.config tidak ada' >> artifact/repack_info.txt
 
       - name: Upload artifact
         if: always()
