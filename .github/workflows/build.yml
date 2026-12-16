@@ -21,7 +21,7 @@ jobs:
 
       - name: Fetch AOSP clang
         env:
-          CLANG_BRANCH: FILL_BRANCH_CLANG_TERBARU
+          CLANG_BRANCH: main-kernel-2027
         run: |
           git clone --depth 1 -b "$CLANG_BRANCH" https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 "$HOME/aosp-clang"
           CLANG_DIR=$(ls "$HOME/aosp-clang" | grep '^clang-' | sort -V | tail -1)
