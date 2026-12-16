@@ -67,7 +67,6 @@ jobs:
             echo "dtbo.img tidak dibuat" >> artifact/repack_info.txt
           fi
           cp build.log artifact/ 2>/dev/null || true
-          cp script/boot_stock.img artifact/
 
       - name: Upload artifact
         if: always()
