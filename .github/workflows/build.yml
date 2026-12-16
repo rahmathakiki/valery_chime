@@ -19,6 +19,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils
 
+      - name: Fetch AOSP clang
+        env:
+          CLANG_BRANCH: FILL_BRANCH_CLANG_TERBARU
+        run: |
+          git clone --depth 1 -b "$CLANG_BRANCH" https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 "$HOME/aosp-clang"
+          CLANG_DIR=$(ls "$HOME/aosp-clang" | grep '^clang-' | sort -V | tail -1)
+          echo "clang dipakai: $CLANG_DIR"
+          echo "$HOME/aosp-clang/$CLANG_DIR/bin" >> "$GITHUB_PATH"
+          "$HOME/aosp-clang/$CLANG_DIR/bin/clang" --version
+
       - name: Check defconfig
         run: |
           if [ ! -f "arch/arm64/configs/$DEFCONFIG" ]; then
