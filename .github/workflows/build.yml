@@ -24,7 +24,8 @@ jobs:
           CLANG_BRANCH: main-kernel-2027
         run: |
           git clone --depth 1 -b "$CLANG_BRANCH" https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 "$HOME/aosp-clang"
-          CLANG_DIR=$(ls "$HOME/aosp-clang" | grep '^clang-' | sort -V | tail -1)
+          CLANG_DIR=$(cd "$HOME/aosp-clang" && ls -d clang-r* 2>/dev/null | while read d; do [ -x "$d/bin/clang" ] && echo "$d"; done | sort -V | tail -1)
+          test -n "$CLANG_DIR" || { echo "Tidak ada clang-r* dengan bin/clang"; ls "$HOME/aosp-clang" | head -50; exit 1; }
           echo "clang dipakai: $CLANG_DIR"
           echo "$HOME/aosp-clang/$CLANG_DIR/bin" >> "$GITHUB_PATH"
           "$HOME/aosp-clang/$CLANG_DIR/bin/clang" --version
