@@ -33,7 +33,9 @@ jobs:
 
       - name: Build kernel and dtbs
         run: |
+          set -o pipefail
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
+          test -f out/arch/arm64/boot/Image.gz || test -f out/arch/arm64/boot/Image || (echo 'Kernel tidak terbentuk, lihat build.log' && exit 1)
 
       - name: Package dtbo.img
         run: |
