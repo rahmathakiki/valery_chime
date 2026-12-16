@@ -47,6 +47,23 @@ jobs:
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
           test -f out/arch/arm64/boot/Image.gz || test -f out/arch/arm64/boot/Image || (echo 'Kernel tidak terbentuk, lihat build.log' && exit 1)
 
+      - name: Verify embedded kernel config
+        run: |
+          python3 << 'PYEOF2'
+          import gzip, zlib, sys
+          raw = gzip.open("out/arch/arm64/boot/Image.gz").read()
+          i = raw.find(b"IKCFG_ST")
+          j = raw.find(b"IKCFG_ED")
+          if i < 0 or j < 0:
+              sys.exit("marker IKCFG tidak ditemukan")
+          blob = raw[i+8:j]
+          cfg = gzip.decompress(blob) if blob[:2] == b"\x1f\x8b" else zlib.decompress(blob, 16 + zlib.MAX_WBITS)
+          open("embedded.config", "wb").write(cfg)
+          if b"CONFIG_MODULE_SIG=y" in cfg:
+              sys.exit("MODULE_SIG=y masih ada di kernel yang dibuild")
+          print("MODULE_SIG nonaktif di config tertanam")
+          PYEOF2
+
       - name: Package dtbo.img
         run: |
           DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
@@ -78,6 +95,7 @@ jobs:
           fi
           cp build.log artifact/ 2>/dev/null || true
           cp out/.config artifact/kernel.config 2>/dev/null || echo 'kernel.config tidak ada' >> artifact/repack_info.txt
+          cp embedded.config artifact/embedded.config 2>/dev/null || true
 
       - name: Upload artifact
         if: always()
