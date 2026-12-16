@@ -35,17 +35,15 @@ jobs:
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
 
-      - name: Fetch mkdtboimg
-        run: |
-          curl -fsSL -o mkdtboimg.py https://raw.githubusercontent.com/aosp-mirror/platform_system_libufdt/master/utils/src/mkdtboimg.py
-
       - name: Package dtbo.img
         run: |
           DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
-          if [ -n "$DTBOS" ]; then
-            python3 mkdtboimg.py create out/arch/arm64/boot/dtbo.img $DTBOS
-          else
+          if [ -z "$DTBOS" ]; then
             echo "Tidak ada file .dtbo, dtbo.img dilewati"
+          elif [ -f script/mkdtboimg.py ]; then
+            python3 script/mkdtboimg.py create out/arch/arm64/boot/dtbo.img $DTBOS
+          else
+            echo "Ada .dtbo tapi script/mkdtboimg.py tidak ada, dtbo.img dilewati"
           fi
 
       - name: Repack boot.img
