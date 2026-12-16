@@ -19,16 +19,35 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils
 
+      - name: Restore AOSP clang cache
+        id: clang-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/aosp-clang
+          key: aosp-clang-main-kernel-2027
+
       - name: Fetch AOSP clang
+        if: steps.clang-cache.outputs.cache-hit != 'true'
         env:
           CLANG_BRANCH: main-kernel-2027
         run: |
-          git clone --depth 1 -b "$CLANG_BRANCH" https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 "$HOME/aosp-clang"
-          CLANG_DIR=$(cd "$HOME/aosp-clang" && ls -d clang-r* 2>/dev/null | while read d; do [ -x "$d/bin/clang" ] && echo "$d"; done | sort -V | tail -1)
-          test -n "$CLANG_DIR" || { echo "Tidak ada clang-r* dengan bin/clang"; ls "$HOME/aosp-clang" | head -50; exit 1; }
-          echo "clang dipakai: $CLANG_DIR"
-          echo "$HOME/aosp-clang/$CLANG_DIR/bin" >> "$GITHUB_PATH"
-          "$HOME/aosp-clang/$CLANG_DIR/bin/clang" --version
+          REPO=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+          rm -rf "$HOME/aosp-clang"
+          git clone --depth 1 --filter=blob:none --no-checkout -b "$CLANG_BRANCH" "$REPO" "$HOME/aosp-clang"
+          cd "$HOME/aosp-clang"
+          DIR=$(git ls-tree --name-only HEAD | grep -E '^clang-r[0-9a-z]+$' | sort -V | tail -1)
+          test -n "$DIR" || { echo "Tidak ada folder clang-r*"; exit 1; }
+          echo "clang dipakai: $DIR"
+          git sparse-checkout init --cone
+          git sparse-checkout set "$DIR"
+          git checkout
+          echo "$DIR" > SELECTED
+
+      - name: Add clang to PATH
+        run: |
+          DIR=$(cat "$HOME/aosp-clang/SELECTED")
+          echo "$HOME/aosp-clang/$DIR/bin" >> "$GITHUB_PATH"
+          "$HOME/aosp-clang/$DIR/bin/clang" --version
 
       - name: Check defconfig
         run: |
