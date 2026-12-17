@@ -15,7 +15,6 @@ jobs:
     env:
       ARCH: arm64
       DEFCONFIG: vendor/bengal-perf_defconfig
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
       - uses: actions/checkout@v4
 
@@ -24,14 +23,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils
 
-      - name: Restore ccache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: |
-            ccache-${{ github.ref_name }}-
-
       - name: Configure
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG
@@ -39,9 +30,7 @@ jobs:
       - name: Build kernel and dtbs
         run: |
           set -o pipefail
-          ccache -M 4G
-          make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CC="ccache clang" CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
-          ccache -s
+          make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
           if [ ! -f out/arch/arm64/boot/Image.gz ]; then
             gzip -9 -c out/arch/arm64/boot/Image > out/arch/arm64/boot/Image.gz
           fi
