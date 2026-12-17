@@ -54,6 +54,31 @@ jobs:
           print("MODULE_SIG nonaktif di config tertanam")
           PYEOF2
 
+      - name: Match board dtb with stock
+        run: |
+          python3 << 'PYEOF2'
+          import glob, re, os, shutil, importlib.util
+          spec = importlib.util.spec_from_file_location("r", "script/repack.py")
+          r = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(r)
+          stock = open("script/boot_stock.img", "rb").read()
+          _, _, _, _, stock_dtb = r.sections(stock, r.read_header(stock))
+          pat = re.compile(rb"[A-Za-z0-9_,./@-]{6,}")
+          S = set(pat.findall(stock_dtb))
+          rows = []
+          for f in glob.glob("out/arch/arm64/boot/dts/vendor/qcom/bengal*.dtb"):
+              C = set(pat.findall(open(f, "rb").read()))
+              rows.append((len(S & C) / max(1, len(S | C)), f))
+          rows.sort(reverse=True)
+          os.makedirs("artifact", exist_ok=True)
+          with open("artifact/board_match.txt", "w") as o:
+              for j, f in rows[:10]:
+                  o.write(f"{j:.4f} {f}\n")
+          if rows:
+              shutil.copy(rows[0][1], "artifact/board_top1.dtb")
+          print(open("artifact/board_match.txt").read())
+          PYEOF2
+
       - name: Package dtbo.img and repack boot.img
         run: |
           DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
