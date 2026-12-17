@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -11,6 +15,7 @@ jobs:
     env:
       ARCH: arm64
       DEFCONFIG: vendor/bengal-perf_defconfig
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
       - uses: actions/checkout@v4
 
@@ -19,13 +24,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils
 
-      - name: Check defconfig
-        run: |
-          if [ ! -f "arch/arm64/configs/$DEFCONFIG" ]; then
-            echo "Defconfig tidak ditemukan: $DEFCONFIG"
-            ls arch/arm64/configs
-            exit 1
-          fi
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ github.ref_name }}-
 
       - name: Configure
         run: |
@@ -34,8 +39,12 @@ jobs:
       - name: Build kernel and dtbs
         run: |
           set -o pipefail
-          make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
-          test -f out/arch/arm64/boot/Image.gz || test -f out/arch/arm64/boot/Image || (echo 'Kernel tidak terbentuk, lihat build.log' && exit 1)
+          ccache -M 4G
+          make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CC="ccache clang" CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) 2>&1 | tee build.log
+          ccache -s
+          if [ ! -f out/arch/arm64/boot/Image.gz ]; then
+            gzip -9 -c out/arch/arm64/boot/Image > out/arch/arm64/boot/Image.gz
+          fi
 
       - name: Verify embedded kernel config
         run: |
@@ -54,48 +63,14 @@ jobs:
           print("MODULE_SIG nonaktif di config tertanam")
           PYEOF2
 
-      - name: Match board dtb with stock
-        run: |
-          python3 << 'PYEOF2'
-          import glob, re, os, shutil, importlib.util
-          spec = importlib.util.spec_from_file_location("r", "script/repack.py")
-          r = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(r)
-          stock = open("script/boot_stock.img", "rb").read()
-          _, _, _, _, stock_dtb = r.sections(stock, r.read_header(stock))
-          pat = re.compile(rb"[A-Za-z0-9_,./@-]{6,}")
-          S = set(pat.findall(stock_dtb))
-          rows = []
-          for f in glob.glob("out/arch/arm64/boot/dts/vendor/qcom/bengal*.dtb"):
-              C = set(pat.findall(open(f, "rb").read()))
-              rows.append((len(S & C) / max(1, len(S | C)), f))
-          rows.sort(reverse=True)
-          os.makedirs("artifact", exist_ok=True)
-          with open("artifact/board_match.txt", "w") as o:
-              for j, f in rows[:10]:
-                  o.write(f"{j:.4f} {f}\n")
-          if rows:
-              shutil.copy(rows[0][1], "artifact/board_top1.dtb")
-          print(open("artifact/board_match.txt").read())
-          PYEOF2
-
       - name: Package dtbo.img and repack boot.img
         run: |
-          DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
-          if [ -z "$DTBOS" ]; then
-            echo "Tidak ada file .dtbo, dtbo.img dilewati"
-          elif [ -f script/mkdtboimg.py ]; then
-            python3 script/mkdtboimg.py create out/arch/arm64/boot/dtbo.img $DTBOS
-          else
-            echo "Ada .dtbo tapi script/mkdtboimg.py tidak ada, dtbo.img dilewati"
-          fi
-
-          K=out/arch/arm64/boot/Image.gz
-          if [ ! -f "$K" ]; then
-            gzip -9 -c out/arch/arm64/boot/Image > "$K"
-          fi
           mkdir -p artifact
-          python3 script/repack.py --stock script/boot_stock.img --kernel "$K" --out artifact/boot.img --info artifact/repack_info.txt
+          DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo" 2>/dev/null || true)
+          if [ -n "$DTBOS" ] && [ -f script/mkdtboimg.py ]; then
+            python3 script/mkdtboimg.py create out/arch/arm64/boot/dtbo.img $DTBOS
+          fi
+          python3 script/repack.py --stock script/boot_stock.img --kernel out/arch/arm64/boot/Image.gz --dtb out/arch/arm64/boot/dts/vendor/qcom/bengal.dtb --out artifact/boot.img --info artifact/repack_info.txt
 
       - name: Collect artifact files
         if: always()
@@ -107,7 +82,7 @@ jobs:
             echo "dtbo.img tidak dibuat" >> artifact/repack_info.txt
           fi
           cp build.log artifact/ 2>/dev/null || true
-          cp out/.config artifact/kernel.config 2>/dev/null || echo 'kernel.config tidak ada' >> artifact/repack_info.txt
+          cp out/.config artifact/kernel.config 2>/dev/null || true
           cp embedded.config artifact/embedded.config 2>/dev/null || true
 
       - name: Upload artifact
