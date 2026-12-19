@@ -21,7 +21,19 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils dwarves
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache gcc-aarch64-linux-gnu binutils dwarves
+
+      - name: Install clang 13.0.0
+        run: |
+          curl -fsSL -o llvm13.tar.xz https://github.com/llvm/llvm-project/releases/download/llvmorg-13.0.0/clang+llvm-13.0.0-x86_64-linux-gnu-ubuntu-20.04.tar.xz
+          sudo mkdir -p /opt/llvm-13
+          sudo tar -xJf llvm13.tar.xz -C /opt/llvm-13 --strip-components=1
+          echo "/opt/llvm-13/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain
+        run: |
+          /opt/llvm-13/bin/clang --version
+          /opt/llvm-13/bin/ld.lld --version | head -1
 
       - name: Configure
         run: |
