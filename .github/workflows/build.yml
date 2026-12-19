@@ -78,6 +78,7 @@ jobs:
             echo "dtbo.img tidak dibuat" >> artifact/repack_info.txt
           fi
           cp build.log artifact/ 2>/dev/null || true
+          readelf -S out/vmlinux > artifact/vmlinux_sections.txt 2>/dev/null || echo 'readelf gagal' > artifact/vmlinux_sections.txt
           cp out/.config artifact/kernel.config 2>/dev/null || true
           cp embedded.config artifact/embedded.config 2>/dev/null || true
 
