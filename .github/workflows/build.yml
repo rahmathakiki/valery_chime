@@ -27,6 +27,13 @@ jobs:
         run: |
           make O=out LLVM=1 LLVM_IAS=1 ARCH=$ARCH CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG
 
+      - name: Check real build config
+        run: |
+          grep -q "^CONFIG_KALLSYMS_ALL=y" out/.config || { echo "KALLSYMS_ALL tidak aktif"; exit 1; }
+          grep -q "^CONFIG_LTO_NONE=y" out/.config || { echo "LTO_NONE tidak aktif"; exit 1; }
+          if grep -q "^CONFIG_MODULE_SIG=y" out/.config; then echo "MODULE_SIG aktif"; exit 1; fi
+          echo "config build OK"
+
       - name: Build kernel and dtbs
         run: |
           set -o pipefail
