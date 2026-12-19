@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev make python3 ccache clang lld llvm gcc-aarch64-linux-gnu binutils dwarves
 
       - name: Configure
         run: |
