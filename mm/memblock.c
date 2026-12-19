@@ -1910,3 +1910,16 @@ static int __init memblock_init_debugfs(void)
 __initcall(memblock_init_debugfs);
 
 #endif /* CONFIG_DEBUG_FS */
+
+/* KernelPatch compat: 5.x memblock API on top of the 4.19 functions */
+int __init memblock_phys_free(phys_addr_t base, phys_addr_t size)
+{
+	return memblock_free(base, size);
+}
+
+phys_addr_t __init memblock_phys_alloc_try_nid(phys_addr_t size,
+					       phys_addr_t align, int nid)
+{
+	return memblock_alloc_base_nid(size, align, MEMBLOCK_ALLOC_ACCESSIBLE,
+				       nid, MEMBLOCK_NONE);
+}
