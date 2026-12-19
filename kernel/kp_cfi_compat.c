@@ -17,3 +17,10 @@ void __cfi_slowpath_diag(uint64_t id, void *ptr, void *diag)
 	pr_err("kp-cfi: slowpath_diag id=%llx ptr=%p diag=%p\n",
 	       (unsigned long long)id, ptr, diag);
 }
+
+void report_cfi_failure(void *regs, unsigned long addr,
+			unsigned long *target, unsigned int type)
+{
+	pr_err("kp-cfi: report_cfi_failure addr=%lx target=%p type=%u\n",
+	       addr, target, type);
+}
